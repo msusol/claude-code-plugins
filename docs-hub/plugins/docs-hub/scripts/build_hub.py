@@ -347,6 +347,23 @@ def fm_list(value):
     return [x.strip().strip("'\"") for x in str(value or "").strip().strip("[]").split(",") if x.strip().strip("'\"")]
 
 
+def lane_of(status, kind, done=None, total=None):
+    """Board column for a plan: 'parked', 'blocked', 'todo' (not started), 'progress' or 'done'.
+
+    Parked and blocked come from the plan's front matter `status`. Done holds `done`, `superseded` and `archived` plans (and anything
+    in plans/archive/). Any other status, including a missing one, is work in progress, or "not started" when the plan has a checklist
+    (total given and above zero) and nothing on it is done.
+    """
+    s = (status or "").strip().lower()
+    if kind == "archived" or s in ("done", "superseded", "archived"):
+        return "done"
+    if s in ("parked", "blocked"):
+        return s
+    if total and not done:
+        return "todo"
+    return "progress"
+
+
 def build_model(root, plans, sections, notes):
     """Turn parsed plans, TODO sections and investigation notes into the page's datasets."""
     inv_title, inv_path, inv_fm = {}, {}, {}
@@ -360,7 +377,7 @@ def build_model(root, plans, sections, notes):
     used = set()
 
     def plan_row(pid, title, status, kind, done, total, path="", drift=""):
-        plan_rows.append({"id": pid, "title": title, "status": status, "kind": kind,
+        plan_rows.append({"id": pid, "title": title, "status": status, "kind": kind, "lane": lane_of(status, kind, done, total),
                           "done": done, "open": total - done, "total": total, "path": path, "drift": drift})
 
     # Plans in number order: 0001, then its inserted numbers 00011 to 00013, then 0002 (string order does this); unnumbered plans keep their TODO order after them.

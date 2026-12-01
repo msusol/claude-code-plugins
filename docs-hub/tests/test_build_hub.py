@@ -434,5 +434,35 @@ console.log(JSON.stringify({out, draws}));
         self.assertEqual(r["draws"], 2)
 
 
+class BoardLaneTests(unittest.TestCase):
+    def test_lane_of(self):
+        cases = [("parked", "plan", "parked"), ("Blocked", "plan", "blocked"), ("active", "plan", "progress"), ("", "plan", "progress"),
+                 ("done", "plan", "done"), ("superseded", "plan", "done"), ("active", "archived", "done"), ("weird", "plan", "progress")]
+        for status, kind, want in cases:
+            self.assertEqual(b.lane_of(status, kind), want, (status, kind))
+
+    def test_not_started(self):
+        self.assertEqual(b.lane_of("active", "plan", 0, 5), "todo")
+        self.assertEqual(b.lane_of("", "plan", 0, 5), "todo")
+        self.assertEqual(b.lane_of("active", "plan", 1, 5), "progress")
+        self.assertEqual(b.lane_of("active", "plan", 0, 0), "progress")      # no checklist: nothing to say it has not started
+        self.assertEqual(b.lane_of("blocked", "plan", 0, 5), "blocked")
+        self.assertEqual(b.lane_of("parked", "plan", 0, 5), "parked")
+        self.assertEqual(b.lane_of("done", "plan", 0, 5), "done")
+
+    def test_plan_rows_carry_lane(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "docs"
+            write(root, "plans/0001-a.md", "---\nstatus: parked\ndate: 2026-01-01\n---\n# A\n\n- [ ] one\n")
+            write(root, "plans/0002-b.md", "---\nstatus: blocked\ndate: 2026-01-01\n---\n# B\n\n- [x] one\n- [ ] two\n")
+            write(root, "plans/0003-c.md", "# C\n\n- [x] one\n")
+            write(root, "plans/archive/0004-d.md", "---\nstatus: archived\ndate: 2026-01-01\n---\n# D\n\n- [x] one\n")
+            write(root, "plans/0005-e.md", "# E\n\n- [ ] one\n")
+            write(root, "plans/0006-f.md", "# F\n\n- [x] one\n- [ ] two\n")
+            lanes = {r["id"]: r["lane"] for r in b.collect(root)["plans"]}
+            self.assertEqual(lanes, {"0001": "parked", "0002": "blocked", "0003": "done", "0004": "done", "0005": "todo", "0006": "progress"})
+
+
+
 if __name__ == "__main__":
     unittest.main()
