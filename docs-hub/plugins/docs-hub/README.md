@@ -17,7 +17,21 @@ In Claude Code: `/docs-hub:hub`, `/docs-hub:hub serve`, `/docs-hub:hub serve re-
 With `--root`, each project is at `/<project>/.hub/index.html` and `/` lists them. The "Docs Hub" label at the top of a served page links back to `/`. Served pages are built in memory, so serving writes nothing into the project and needs no `.gitignore` entry (`build_hub.py` still writes `docs/.hub/`).
 
 A `file://` page does not auto-reload; the served page polls `hub.json` and re-renders in place.
-Open a tab directly with `index.html#open` (`plans`, `adrs`, `inv`, `open`).
+Open a tab directly with `index.html#open` (`plans`, `board`, `adrs`, `inv`, `open`).
+
+## Board tab
+
+A kanban view of the plans, beside Plan progress. One card per plan (number, title, a progress bar, done/total, the plan's `status`), in five columns taken from the plan's front matter `status`:
+
+| Column | `status` |
+|---|---|
+| Parked | `parked` |
+| Blocked | `blocked` |
+| Not started | `active`, a missing status or any other value, with a checklist and no task done |
+| In progress | the same statuses, once at least one task is done (or the plan has no checklist) |
+| Done | `done`, `superseded`, `archived`, and every plan in `plans/archive/` |
+
+Done is listed newest plan first, ten at a time with a "Show more" button, and its count reads `10/N`; the other columns page the same way. A click on a card opens that plan's tasks in Open work. `parked` is a hub status, not yet in the planning-docs plan rules (`active`, `blocked`, `done`, `superseded`, `archived`): set it by hand in the plan's front matter. Each plan row in `hub.json` carries its `lane`.
 
 ## Investigations tab
 

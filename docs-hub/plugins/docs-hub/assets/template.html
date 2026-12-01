@@ -130,9 +130,29 @@ body { padding: 1.5rem 1rem; }
 .rh-md table { border-collapse: collapse; font-size: var(--cds-font-size-caption); }
 .rh-md th, .rh-md td { border: 1px solid var(--color-border-line); padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }
 .rh-md hr { border: 0; border-top: 1px solid var(--color-border-line); }
+.rh-more { font: inherit; font-size: var(--cds-font-size-caption); background: #fff; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); cursor: pointer; }
+.rh-more:hover { box-shadow: var(--cds-shadow-popover); }
 .rh-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-sm) 0; }
 .rh-foot { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 @media (max-width: 560px) { .rh-hide-narrow { display: none; } }
+
+.rh-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--cds-gap-md); align-items: start; }
+@media (max-width: 1000px) { .rh-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .rh-board { grid-template-columns: minmax(0, 1fr); } }
+.rh-lane { background: #fafafa; border: 1px solid var(--color-border-line); border-top: 3px solid var(--lane, var(--rh-gold)); border-radius: var(--cds-radius); padding: var(--cds-pad-sm); display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-height: 6rem; }
+.rh-lane h3 { margin: 0; font-size: var(--cds-font-size-caption); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; display: flex; justify-content: space-between; }
+.rh-lane h3 span { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.rh-lane[data-lane=parked] { --lane: #9aa0a6; } .rh-lane[data-lane=blocked] { --lane: var(--color-bad); } .rh-lane[data-lane=done] { --lane: var(--color-ok); }
+.rh-empty { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+.rh-kcard { background: #fff; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm); display: flex; flex-direction: column; gap: 0.25rem; cursor: pointer; }
+.rh-kcard:hover { box-shadow: var(--cds-shadow-popover); }
+.rh-kcard:focus-visible { outline: 2px solid var(--rh-gold); outline-offset: 2px; }
+.rh-kcard .rh-kid { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.rh-kcard .rh-ktitle { font-size: var(--cds-font-size-caption); font-weight: 600; overflow-wrap: anywhere; }
+.rh-kcard .rh-kmeta { display: flex; justify-content: space-between; gap: 0.5rem; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.rh-kbar { height: 4px; background: var(--cds-chart-muted); border-radius: 2px; overflow: hidden; }
+.rh-kbar i { display: block; height: 100%; background: var(--rh-gold); }
+.rh-lane[data-lane=done] .rh-kbar i { background: #5f9e6e; }
 </style>
 </head>
 <body>
@@ -143,6 +163,7 @@ body { padding: 1.5rem 1rem; }
       <h1 id="ttl"></h1>
     <nav class="rh-tabs" role="tablist" aria-label="Sections">
       <button type="button" role="tab" data-tab="progress" aria-selected="true">Plan progress</button>
+      <button type="button" role="tab" data-tab="board" aria-selected="false">Board</button>
       <button type="button" role="tab" data-tab="decisions" aria-selected="false">Decisions</button>
       <button type="button" role="tab" data-tab="specs" aria-selected="false">Specifications</button>
       <button type="button" role="tab" data-tab="process" aria-selected="false">Process</button>
@@ -170,6 +191,12 @@ body { padding: 1.5rem 1rem; }
     </div>
     <div class="rh-chart rh-chart-plans" id="plan-chart"></div>
     <p class="rh-sub" id="sync-note" hidden></p>
+  </section>
+
+  <section class="rh-card" id="board" hidden>
+    <h2>Plan board</h2>
+    <p class="rh-sub">One card per plan, in the column its front matter <code>status</code> puts it in: <b>parked</b>, <b>blocked</b>, <b>not started</b> or <b>in progress</b> (<code>active</code>, or no status, by whether any task is done) or <b>done</b> (<code>done</code>, <code>superseded</code>, <code>archived</code>). Done lists the newest first, ten at a time. Click a card for its open tasks.</p>
+    <div class="rh-board" id="board-lanes"></div>
   </section>
 
   <section id="decisions" class="rh-grid-wide" hidden>
@@ -299,7 +326,7 @@ const st = {
   invs: { key: 'date', dir: -1, q: '' }
 };
 const expanded = new Set();
-const panels = ['progress', 'decisions', 'specs', 'process', 'activity', 'work'];
+const panels = ['progress', 'board', 'decisions', 'specs', 'process', 'activity', 'work'];
 
 // ---------- helpers ----------
 const live = (r) => !r.archived && r.kind !== 'archived' || st.showArchived;   // an archived plan shows only when "Archived" is ticked
@@ -559,6 +586,56 @@ function drawPlanChart() {
   });
   drawSyncNote();
 }
+const BOARD_PAGE = 10;
+const boardShown = {};   // cards shown per column; "Show more" adds a page
+const LANES = [['parked', 'Parked'], ['blocked', 'Blocked'], ['todo', 'Not started'], ['progress', 'In progress'], ['done', 'Done']];
+function drawBoard() {
+  const cols = LANES.map(([key, name]) => {
+    const all = D.plans.filter((r) => r.lane === key);
+    if (key === 'done') all.reverse();                                   // newest plan number first
+    const n = boardShown[key] || BOARD_PAGE;
+    const rows = all.slice(0, n);
+    const lane = document.createElement('div');
+    lane.className = 'rh-lane';
+    lane.dataset.lane = key;
+    const h = document.createElement('h3');
+    h.innerHTML = '<b></b><span></span>';
+    h.firstChild.textContent = name;
+    h.lastChild.textContent = rows.length < all.length ? rows.length + '/' + all.length : all.length;
+    lane.appendChild(h);
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'rh-empty'; p.textContent = 'No plans'; lane.appendChild(p); }
+    rows.forEach((r) => {
+      const c = document.createElement('div');
+      c.className = 'rh-kcard';
+      c.tabIndex = 0;
+      c.setAttribute('role', 'button');
+      const id = document.createElement('div'); id.className = 'rh-kid'; id.textContent = /^\d/.test(r.id) ? 'Plan ' + r.id : r.kind;
+      const t = document.createElement('div'); t.className = 'rh-ktitle'; t.textContent = shortTitle(r.title);
+      const bar = document.createElement('div'); bar.className = 'rh-kbar'; const fill = document.createElement('i');
+      fill.style.width = (r.total ? Math.round(100 * r.done / r.total) : 0) + '%'; bar.appendChild(fill);
+      const meta = document.createElement('div'); meta.className = 'rh-kmeta';
+      const n = document.createElement('span'); n.textContent = r.total ? r.done + '/' + r.total + (r.drift ? ' ⚠' : '') : 'no checklist';
+      const st2 = document.createElement('span'); st2.textContent = r.status;
+      meta.append(n, st2);
+      c.append(id, t, bar, meta);
+      if (r.drift) c.title = 'TODO.md out of sync: ' + r.drift;
+      const open = () => gotoWork(r.id, '');
+      c.addEventListener('click', open);
+      c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      lane.appendChild(c);
+    });
+    if (rows.length < all.length) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'rh-more';
+      more.textContent = 'Show more (' + (all.length - rows.length) + ' left)';
+      more.addEventListener('click', () => { boardShown[key] = n + BOARD_PAGE; drawBoard(); });
+      lane.appendChild(more);
+    }
+    return lane;
+  });
+  $('board-lanes').replaceChildren(...cols);
+}
 function drawSyncNote() {
   // plans/TODO.md should mirror each plan file; say so when it does not, and when a dated Next step has passed its date.
   const sy = D.sync || { drift: [], stale_steps: [] };
@@ -717,7 +794,7 @@ function drawInvRows() {
   $('inv-rows').replaceChildren(...rows);
 }
 function drawAll() {
-  drawTop(); drawPlanChart(); drawPlanSelect(); drawAdrRows(); drawSpecRows(); drawProcRows(); drawWorkRows(); drawInvRows();
+  drawTop(); drawPlanChart(); drawBoard(); drawPlanSelect(); drawAdrRows(); drawSpecRows(); drawProcRows(); drawWorkRows(); drawInvRows();
 }
 
 // ---------- investigation viewer ----------

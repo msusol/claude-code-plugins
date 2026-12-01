@@ -27,6 +27,7 @@ files you already keep and shows that, without a database or a build step.
 | Tab | From |
 |---|---|
 | Plan progress | the checkboxes in `plans/TODO.md`, one section per plan; a plan with no section falls back to its own checklist |
+| Board | kanban of the plans by front matter `status`: parked, blocked, not started, in progress, done |
 | Decisions | `adr/` (status, date) |
 | Specifications | `specs/` |
 | Process | `process/` |
