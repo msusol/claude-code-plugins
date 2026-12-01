@@ -1,0 +1,33 @@
+flowchart LR
+    GO(["You:<br/>go"])
+    PLAN["Plan<br/>+ waves"]
+
+        A1["Wave 1<br/>Task 0042.2"]
+        A2["Wave 1<br/>Task 0042.3"]
+    G1{{"Verify"}}
+
+        B1["Wave 2<br/>Task 0042.4"]
+        B2["Wave 2<br/>Task 0042.5"]
+        B3["Wave 2<br/>Task 0042.6"]
+    G2{{"Verify"}}
+
+        C1["Wave 3<br/>Task 0042.7"]
+    G3{{"Verify"}}
+
+    END(["You:<br/>merge"])
+
+    GO --> PLAN
+    PLAN --> A1 & A2
+    A1 & A2 --> G1
+    G1 --> B1 & B2 & B3
+    B1 & B2 & B3 --> G2
+    G2 --> C1
+    C1 --> G3
+    G3 --> END
+
+    classDef coord fill:#f3e8ff,stroke:#7a3fb0,stroke-width:3px,color:#222
+    classDef worker fill:#e6f4ea,stroke:#2f7d4a,stroke-width:3px,color:#222
+    classDef owner fill:#fff4d6,stroke:#b07a10,stroke-width:3px,color:#222
+    class PLAN,G1,G2,G3 coord
+    class A1,A2,B1,B2,B3,C1 worker
+    class GO,END owner
