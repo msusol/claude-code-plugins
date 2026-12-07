@@ -81,10 +81,38 @@ load_env_key() {
 # Sets the global auth_args array: an API key (default), or SOLVER_LOGIN=1 to sign in inside the container (/login) with a
 # Claude account, e.g. a Pro, Max or Enterprise plan. Login needs claude.ai and platform.claude.com reachable, so they join the firewall allowlist.
 typeset -a auth_args
+endpoint_hostport=""
+# SOLVER_BASE_URL=http://<host>:<port> points Claude Code at a self-hosted endpoint that speaks the Anthropic Messages API (Ollama 0.14+,
+# llama.cpp's llama-server) instead of api.anthropic.com. No Anthropic key is needed or passed (the container gets an empty
+# ANTHROPIC_API_KEY, so a key exported on the host never reaches it), requests go to your server, and the firewall opens exactly that one
+# host:port. SOLVER_AUTH_TOKEN (default "ollama") is the placeholder token; SOLVER_TIER_MODEL=<name> maps Claude Code's opus/sonnet/haiku
+# tiers to that local model name for its background calls (check that your Claude Code version honours these variables).
+# api.anthropic.com stays on the allowlist, so a stray call is not blocked, but no key goes with it.
+endpoint_setup() {
+  local url="$SOLVER_BASE_URL" rest host port
+  [[ "$url" == http://* || "$url" == https://* ]] || die "SOLVER_BASE_URL must start with http:// or https:// (got '$url')"
+  [[ "${SOLVER_LOGIN:-0}" != 1 ]] || die "SOLVER_BASE_URL and SOLVER_LOGIN=1 cannot be combined"
+  rest="${url#*://}"; rest="${rest%%/*}"
+  host="${rest%%:*}"; port="${rest#*:}"; [[ "$port" == "$rest" ]] && port=""
+  [[ -n "$port" ]] || { [[ "$url" == https://* ]] && port=443 || port=80 }
+  [[ "$host" =~ '^[A-Za-z0-9._-]+$' ]] || die "SOLVER_BASE_URL host must be a name or IPv4 address (got '$host')"
+  [[ "$port" =~ '^[0-9]+$' ]] || die "SOLVER_BASE_URL port must be a number (got '$port')"
+  endpoint_hostport="$host:$port"
+  auth_args=(-e "ANTHROPIC_BASE_URL=$url" -e "ANTHROPIC_AUTH_TOKEN=${SOLVER_AUTH_TOKEN:-ollama}" -e "ANTHROPIC_API_KEY=" -e "SOLVER_ALLOW_ENDPOINTS=$endpoint_hostport")
+  [[ "$host" != host.docker.internal ]] || auth_args+=(--add-host=host.docker.internal:host-gateway)
+  if [[ -n "${SOLVER_TIER_MODEL:-}" ]]; then
+    auth_args+=(-e "ANTHROPIC_DEFAULT_OPUS_MODEL=$SOLVER_TIER_MODEL" -e "ANTHROPIC_DEFAULT_SONNET_MODEL=$SOLVER_TIER_MODEL" -e "ANTHROPIC_DEFAULT_HAIKU_MODEL=$SOLVER_TIER_MODEL")
+  fi
+}
+# ";endpoint=<host:port>" for the step log's detail column when the arm runs on a self-hosted endpoint, nothing otherwise.
+endpoint_detail() { [[ -n "${SOLVER_BASE_URL:-}" && -n "$endpoint_hostport" ]] && print -rn -- ";endpoint=$endpoint_hostport"; return 0 }
+
 auth_setup() {
-  auth_args=()
+  auth_args=(); endpoint_hostport=""
   local allow="api.anthropic.com ${SOLVER_ALLOW_DOMAINS:-}"   # SOLVER_ALLOW_DOMAINS adds to the API host, never replaces it
-  if [[ "${SOLVER_LOGIN:-0}" == 1 ]]; then
+  if [[ -n "${SOLVER_BASE_URL:-}" ]]; then
+    endpoint_setup
+  elif [[ "${SOLVER_LOGIN:-0}" == 1 ]]; then
     allow="$allow claude.ai platform.claude.com"
     print "SOLVER_LOGIN=1 (or AB_LOGIN=1): not passing ANTHROPIC_API_KEY; run /login inside the session. claude.ai and platform.claude.com are allowed through the firewall."
   else

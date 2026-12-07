@@ -1,6 +1,6 @@
 # solver-docker — one task, one model, in a sandbox
 
-Runs Claude Code on one task in a container that can reach only `api.anthropic.com` and sees only one exported folder. Nothing here knows about A/B
+Runs Claude Code on one task in a container that can reach only `api.anthropic.com` (or, for a self-hosted model, one server you name) and sees only one exported folder. Nothing here knows about A/B
 experiments, so an orchestrator can use it to hand a hard task to a stronger model, and [../ab-docker/](../ab-docker/README.md) builds its A/B runs on it.
 
 ## Use
@@ -18,6 +18,24 @@ It always runs on the docs image and never pushes or merges anything. Optional `
 The same three commands work through `ab-docker/run-ab.zsh`, which hands them to `solver.zsh`.
 
 To hand a task to a solver, write the brief first: [BRIEF.md](BRIEF.md) has the template, the provenance rule, a checklist, and the steps for reading the result and merging the patch.
+
+## Self-hosted models (Ollama and others)
+
+`SOLVER_BASE_URL=http://<host>:11434` runs the same container, Claude Code, plugins and hooks against your own model server instead of Anthropic. Ollama 0.14 and
+later speak the Anthropic Messages API; so does llama.cpp's `llama-server`. Then `--model` is the local model's name:
+
+```zsh
+SOLVER_BASE_URL=http://host.docker.internal:11434 auto-mode/ab-docker/run-ab.zsh run wordfreq-qwen-r1 qwen3-coder ~/experiments/plans/wordfreq main
+```
+
+- **No Anthropic charges.** Requests go to your server, and the container gets an empty `ANTHROPIC_API_KEY` (a key exported on your host never reaches it).
+  `SOLVER_FIX_BUDGET_USD` and `SOLVER_SOLVE_BUDGET_USD` do not cap a local model (no price to count); the timeouts still apply. Ollama `:cloud` models are not self-hosted.
+- **Firewall.** It opens exactly that host and TCP port, and refuses to start the run if it cannot connect. `api.anthropic.com` stays allowed but receives no key.
+  The server must listen beyond localhost (Ollama: `OLLAMA_HOST=0.0.0.0`), and `host.docker.internal` is mapped for you on Linux.
+- **Context length.** Claude Code's prompts are large; set the server's context length high enough or the model sees a truncated prompt.
+- **Subagent models.** A `claude-...` model named in `SOLVER_AGENTS_FILE` would be sent to your server and fail; use local model names, or `SOLVER_TIER_MODEL`.
+- The step log's detail column gets `;endpoint=<host:port>` for these runs, so the cost dashboard rows show which arms were local.
+- Untested end to end, like the rest of this harness: run `run-ab.zsh check` and one cheap task first. Measure the server itself with `run-ab.zsh bench` ([ab-docker README](../ab-docker/README.md#benchmarking-a-model-server)).
 
 ## Files
 
@@ -43,6 +61,9 @@ given both `SOLVER_NAME` and `AB_NAME` (and the same for the allowed domains), s
 | `SOLVER_EFFORT` | `--effort` for every session (`low` to `max`) | model default |
 | `SOLVER_AGENTS_FILE` | JSON file of subagents (`claude --agents`) | none |
 | `SOLVER_ALLOW_DOMAINS` | extra hosts the firewall allows | API host only |
+| `SOLVER_BASE_URL` | self-hosted endpoint for Claude Code, e.g. `http://host.docker.internal:11434` (see below); no Anthropic key is used | none |
+| `SOLVER_AUTH_TOKEN` | placeholder token sent to that endpoint | `ollama` |
+| `SOLVER_TIER_MODEL` | local model name for Claude Code's opus/sonnet/haiku tiers (its background calls) | none |
 | `SOLVER_SEED_CHECK` | leak-check script run before export | none |
 | `SOLVER_SOLVE_TIMEOUT`, `SOLVER_SOLVE_BUDGET_USD` | bounds of one `solve` (seconds, dollars) | 3600, 10 |
 | `SOLVER_FIX_TIMEOUT`, `SOLVER_FIX_BUDGET_USD` | bounds of one fix session | 1200, 2 |
