@@ -12,6 +12,7 @@
 #   run-ab.zsh review-summary <name>...           table of review rounds and findings per arm
 #   run-ab.zsh review-loop <name> <model>         unattended: review-round, then a headless fix session, until CLEAN or the cap
 #   run-ab.zsh bench <name> <base-url> <model> [llama-benchy options]   host-side speed baseline of a self-hosted model server (llama-benchy), saved as JSON
+#   run-ab.zsh fanout-sessions <dir> [--since TIME] [--json]   the same summary for any folder of Claude Code session logs (runs outside the harness)
 #   run-ab.zsh fanout <name>... [--json]          per arm: subagents, peak concurrency, tokens, output tokens/sec (host-side, from the session logs; see fanout.py)
 #
 # AB_EFFORT=medium (or low|high|xhigh|max) pins Claude Code's --effort for every session of every arm; set the same value for all arms.
@@ -173,6 +174,7 @@ case "$sub" in
   review-loop) cmd_review_loop "$@" ;;
   review-round|review-summary) exec zsh "$SCRIPT_DIR/review-round.zsh" "$sub" "$@" ;;
   bench) cmd_bench "$@" ;;
-  fanout) exec python3 -I "$SCRIPT_DIR/fanout.py" "$RUNS_DIR" "$@" ;;
+  fanout) exec python3 -I "$SCRIPT_DIR/fanout.py" --runs-dir "$RUNS_DIR" "$@" ;;
+  fanout-sessions) exec python3 -I "$SCRIPT_DIR/fanout.py" --sessions "$@" ;;
   *)     usage ;;
 esac
