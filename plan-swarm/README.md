@@ -40,6 +40,23 @@ a plain process that costs no session usage while it waits, checked by its log a
 Claude instance that thinks and costs session usage. Jobs on the same output share a lane. For a job that is not in any
 plan, run it the same way yourself. The skill's "When plan-swarm does not fit" section has the comparison table.
 
+## Fan-out tracking (optional)
+
+The plugin ships a `SubagentStart`/`SubagentStop` hook that logs every subagent, so you can measure how a run fanned out
+(for example in an A/B test). It is **off unless `SWARM_LOG_DIR` is set**; nothing is written otherwise.
+
+```zsh
+export SWARM_LOG_DIR=/results ARM=sonnet-plan-swarm RUN_ID=r1   # per arm; mount the dir as a volume in Docker
+python3 plugins/plan-swarm/scripts/fanout-summary.py "$SWARM_LOG_DIR" --repo . --branch swarm/0042
+```
+
+The summary reports subagent count, unfinished agents, peak concurrency, durations, tokens and tool calls (read from the
+agent transcripts), and, with `--repo`/`--branch`, the integration branch's commit, merge and `Verified:` counts plus the gap
+between git and the hook log. When the variable is set, the coordinator runs it after each wave and adds the result to the
+run state file and the final report. The hook payload field names can differ between Claude Code versions, so the hook keeps
+the raw payload; the summary falls back to transcript timestamps when there is no `SubagentStart`. It also catches
+fan-out that Claude starts on its own, so it works for non-swarm arms too.
+
 ## Usage
 
 ```zsh
