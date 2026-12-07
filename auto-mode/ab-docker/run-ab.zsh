@@ -11,6 +11,7 @@
 #   run-ab.zsh review-round <name>                push the arm's branch, get a Copilot PR review, write REVIEW-N.md (see review-round.zsh)
 #   run-ab.zsh review-summary <name>...           table of review rounds and findings per arm
 #   run-ab.zsh review-loop <name> <model>         unattended: review-round, then a headless fix session, until CLEAN or the cap
+#   run-ab.zsh fanout <name>... [--json]          per arm: subagents, peak concurrency, tokens, output tokens/sec (host-side, from the session logs; see fanout.py)
 #
 # AB_EFFORT=medium (or low|high|xhigh|max) pins Claude Code's --effort for every session of every arm; set the same value for all arms.
 # <name> becomes the branch exp/<name> and the run folder $AB_RUNS_DIR/<name> (default ~/experiments/runs/<name>).
@@ -28,7 +29,7 @@ SCRIPT_DIR="${0:A:h}"
 source "$SCRIPT_DIR/../solver-docker/lib.zsh"   # IMAGE, RUNS_DIR, die, effort_args, auth_setup, launch, launch_headless, prepare_run, log_step, now_utc
 
 usage() {
-  print -u2 -- "usage: run-ab.zsh init [dir] | build | check | run <name> <model> <src-repo> [ref] | resume <name> <model> | solve <name> <model> <src-repo> <ref> <brief-file> | review-round <name> | review-summary <name>... | review-loop <name> <model>"
+  print -u2 -- "usage: run-ab.zsh init [dir] | build | check | run <name> <model> <src-repo> [ref] | resume <name> <model> | solve <name> <model> <src-repo> <ref> <brief-file> | review-round <name> | review-summary <name>... | review-loop <name> <model> | fanout <name>... [--json]"
   exit 2
 }
 
@@ -147,5 +148,6 @@ case "$sub" in
   resume) cmd_resume "$@" ;;
   review-loop) cmd_review_loop "$@" ;;
   review-round|review-summary) exec zsh "$SCRIPT_DIR/review-round.zsh" "$sub" "$@" ;;
+  fanout) exec python3 -I "$SCRIPT_DIR/fanout.py" "$RUNS_DIR" "$@" ;;
   *)     usage ;;
 esac
