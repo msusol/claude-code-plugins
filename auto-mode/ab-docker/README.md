@@ -83,7 +83,15 @@ wordfreq-swarm-r1      6     3     912.5     9020      22111     11.8     14    
 `SUBS` is the number of subagent transcripts, `PEAK` the most that overlapped in time, `SUB-SECS` their summed running time, and `TYPES` their agent types
 (from each `agent-*.meta.json`). It counts every subagent, whether the arm used plan-swarm, `AB_AGENTS_FILE` or Claude's own choice to delegate.
 `TOK/S` is output tokens divided by the arm's wall-clock time in `steps.csv`; it includes tool time and waiting, so use it to compare arms on the same plan, not as
-decode speed (for that, benchmark the endpoint with a tool such as llama-benchy, outside the container). Tests: `python3 -m unittest discover -s auto-mode/ab-docker/tests -p 'test_fanout.py'`.
+decode speed (for that, benchmark the endpoint with a tool such as llama-benchy, outside the container). 
+For runs **outside the harness** (an ordinary `/plan-swarm` run on your host, a headless `claude -p` job) point it at the folder where Claude Code keeps that project's session logs:
+
+```zsh
+auto-mode/ab-docker/run-ab.zsh fanout-sessions ~/.claude/projects/<project-folder> --since 2026-12-06T09:00
+```
+
+That folder holds every session of the project, so `--since` (ISO time; a bare time is UTC) keeps only logs that started then or later. There is no `steps.csv` or run folder, so `TOK/S` and `COMMITS` show `-`.
+Tests: `python3 -m unittest discover -s auto-mode/ab-docker/tests -p 'test_fanout.py'`.
 
 ## Pinning the effort level
 

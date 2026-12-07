@@ -11,6 +11,7 @@
 #   run-ab.zsh review-round <name>                push the arm's branch, get a Copilot PR review, write REVIEW-N.md (see review-round.zsh)
 #   run-ab.zsh review-summary <name>...           table of review rounds and findings per arm
 #   run-ab.zsh review-loop <name> <model>         unattended: review-round, then a headless fix session, until CLEAN or the cap
+#   run-ab.zsh fanout-sessions <dir> [--since TIME] [--json]   the same summary for any folder of Claude Code session logs (runs outside the harness)
 #   run-ab.zsh fanout <name>... [--json]          per arm: subagents, peak concurrency, tokens, output tokens/sec (host-side, from the session logs; see fanout.py)
 #
 # AB_EFFORT=medium (or low|high|xhigh|max) pins Claude Code's --effort for every session of every arm; set the same value for all arms.
@@ -148,6 +149,7 @@ case "$sub" in
   resume) cmd_resume "$@" ;;
   review-loop) cmd_review_loop "$@" ;;
   review-round|review-summary) exec zsh "$SCRIPT_DIR/review-round.zsh" "$sub" "$@" ;;
-  fanout) exec python3 -I "$SCRIPT_DIR/fanout.py" "$RUNS_DIR" "$@" ;;
+  fanout) exec python3 -I "$SCRIPT_DIR/fanout.py" --runs-dir "$RUNS_DIR" "$@" ;;
+  fanout-sessions) exec python3 -I "$SCRIPT_DIR/fanout.py" --sessions "$@" ;;
   *)     usage ;;
 esac
