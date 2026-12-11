@@ -83,6 +83,27 @@ check "solve runs on the docs image" "$(grep -c -- 'ab-claude-docs claude' $STUB
 rc=$(run n8 SOLVER_RUNS_DIR="$T/r-new" SOLVER_EXPERIMENTS_DIR="$T/exp" SOLVER_IMAGE=my-image)
 check "SOLVER_IMAGE picks the image" "$(grep -c -- 'my-image claude' $STUBDIR/calls)" 1
 
+# SOLVER_BASE_URL: Claude Code is pointed at a self-hosted endpoint, no key goes in, and the firewall is told the one host:port
+rc=$(run n9 SOLVER_RUNS_DIR="$T/r-new" SOLVER_EXPERIMENTS_DIR="$T/exp" SOLVER_BASE_URL=http://host.docker.internal:11434)
+check "SOLVER_BASE_URL: solve succeeds" "$rc" 0
+check "base url reaches the container" "$(grep -c -- '-e ANTHROPIC_BASE_URL=http://host.docker.internal:11434 ' $STUBDIR/calls)" 1
+check "placeholder auth token is passed" "$(grep -c -- '-e ANTHROPIC_AUTH_TOKEN=ollama ' $STUBDIR/calls)" 1
+check "the container gets an empty API key" "$(grep -c -- '-e ANTHROPIC_API_KEY= ' $STUBDIR/calls)" 1
+check "the host's API key is not passed" "$(grep -c -- '-e ANTHROPIC_API_KEY -e' $STUBDIR/calls)" 0
+check "the firewall is told the one endpoint" "$(grep -c -- '-e SOLVER_ALLOW_ENDPOINTS=host.docker.internal:11434 ' $STUBDIR/calls)" 1
+check "host.docker.internal is mapped" "$(grep -c -- '--add-host=host.docker.internal:host-gateway' $STUBDIR/calls)" 1
+check "the step log names the endpoint" "$(grep -c ';endpoint=host.docker.internal:11434$' $T/r-new/n9.reviews/steps.csv)" 1
+rc=$(run n10 -u ANTHROPIC_API_KEY SOLVER_RUNS_DIR="$T/r-new" SOLVER_EXPERIMENTS_DIR="$T/exp" SOLVER_ENV_FILE="$T/none.env" SOLVER_BASE_URL=https://models.example SOLVER_AUTH_TOKEN=tok SOLVER_TIER_MODEL=qwen3-coder)
+check "SOLVER_BASE_URL needs no API key" "$rc" 0
+check "https without a port means 443" "$(grep -c -- '-e SOLVER_ALLOW_ENDPOINTS=models.example:443 ' $STUBDIR/calls)" 1
+check "SOLVER_AUTH_TOKEN is used" "$(grep -c -- '-e ANTHROPIC_AUTH_TOKEN=tok ' $STUBDIR/calls)" 1
+check "no add-host for another host" "$(grep -c -- '--add-host' $STUBDIR/calls)" 0
+check "SOLVER_TIER_MODEL sets the three tiers" "$(grep -c -- '-e ANTHROPIC_DEFAULT_OPUS_MODEL=qwen3-coder -e ANTHROPIC_DEFAULT_SONNET_MODEL=qwen3-coder -e ANTHROPIC_DEFAULT_HAIKU_MODEL=qwen3-coder' $STUBDIR/calls)" 1
+rc=$(run n11 SOLVER_RUNS_DIR="$T/r-new" SOLVER_EXPERIMENTS_DIR="$T/exp" SOLVER_BASE_URL=ftp://x:1)
+check "a non-http base url is refused" "$rc" 1
+rc=$(run n12 SOLVER_RUNS_DIR="$T/r-new" SOLVER_EXPERIMENTS_DIR="$T/exp" SOLVER_BASE_URL='http://a b:1')
+check "a base url with a space is refused" "$rc" 1
+
 # Container scripts: the new names first, the old ones as aliases
 PW="$HERE/prepare-workdir.sh"
 mkdir -p "$T/w1" "$T/w2" "$T/w3" "$T/w4"

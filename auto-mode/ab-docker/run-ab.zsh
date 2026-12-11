@@ -11,6 +11,7 @@
 #   run-ab.zsh review-round <name>                push the arm's branch, get a Copilot PR review, write REVIEW-N.md (see review-round.zsh)
 #   run-ab.zsh review-summary <name>...           table of review rounds and findings per arm
 #   run-ab.zsh review-loop <name> <model>         unattended: review-round, then a headless fix session, until CLEAN or the cap
+#   run-ab.zsh bench <name> <base-url> <model> [llama-benchy options]   host-side speed baseline of a self-hosted model server (llama-benchy), saved as JSON
 #   run-ab.zsh fanout-sessions <dir> [--since TIME] [--json]   the same summary for any folder of Claude Code session logs (runs outside the harness)
 #   run-ab.zsh fanout <name>... [--json]          per arm: subagents, peak concurrency, tokens, output tokens/sec (host-side, from the session logs; see fanout.py)
 #
@@ -30,7 +31,7 @@ SCRIPT_DIR="${0:A:h}"
 source "$SCRIPT_DIR/../solver-docker/lib.zsh"   # IMAGE, RUNS_DIR, die, effort_args, auth_setup, launch, launch_headless, prepare_run, log_step, now_utc
 
 usage() {
-  print -u2 -- "usage: run-ab.zsh init [dir] | build | check | run <name> <model> <src-repo> [ref] | resume <name> <model> | solve <name> <model> <src-repo> <ref> <brief-file> | review-round <name> | review-summary <name>... | review-loop <name> <model> | fanout <name>... [--json]"
+  print -u2 -- "usage: run-ab.zsh init [dir] | build | check | run <name> <model> <src-repo> [ref] | resume <name> <model> | solve <name> <model> <src-repo> <ref> <brief-file> | review-round <name> | review-summary <name>... | review-loop <name> <model> | fanout <name>... [--json] | bench <name> <base-url> <model> [options]"
   exit 2
 }
 
@@ -76,7 +77,7 @@ cmd_run() {
 
   local t0 rc=0; t0=$(now_utc)
   launch "$name" "$model" "$dir" || rc=$?
-  log_step "$name" arm 0 "$model" "$dir" "interactive;exit=$rc;effort=${AB_EFFORT:-default}$(agents_detail)" "$t0"
+  log_step "$name" arm 0 "$model" "$dir" "interactive;exit=$rc;effort=${AB_EFFORT:-default}$(agents_detail)$(endpoint_detail)" "$t0"
 
   print "run folder: $dir   (git -C $dir log --oneline)"
   print "session logs: $dir.session   step log: $dir.reviews/steps.csv"
@@ -95,7 +96,7 @@ cmd_resume() {
   docker ps --format '{{.Names}}' | grep -qx "ab-$name" && die "a container for '$name' is already running"
   local t0 rc=0; t0=$(now_utc)
   launch "$name" "$model" "$dir" || rc=$?
-  log_step "$name" resume "$(rounds_done "$name")" "$model" "$dir" "interactive;exit=$rc;effort=${AB_EFFORT:-default}$(agents_detail)" "$t0"
+  log_step "$name" resume "$(rounds_done "$name")" "$model" "$dir" "interactive;exit=$rc;effort=${AB_EFFORT:-default}$(agents_detail)$(endpoint_detail)" "$t0"
   return $rc
 }
 
@@ -133,11 +134,34 @@ cmd_review_loop() {
     launch_headless "$name" "$model" "$dir" \
       "Read REVIEW-$round.md and resolve every finding: fix the code or add the missing test. If you disagree with one, say why in your commit message. Run the tests, commit, and end with AUTO-MODE: DONE." \
       2>&1 | tee "$logdir/fix-$round.log" || fix_rc=$?
-    log_step "$name" fix "$round" "$model" "$dir" "headless;exit=$fix_rc;effort=${AB_EFFORT:-default}$(agents_detail)" "$t0"
+    log_step "$name" fix "$round" "$model" "$dir" "headless;exit=$fix_rc;effort=${AB_EFFORT:-default}$(agents_detail)$(endpoint_detail)" "$t0"
     (( fix_rc == 0 )) || die "fix session failed (see $logdir/fix-$round.log); nothing was reviewed again"
     [[ "$(git -C "$dir" rev-parse HEAD)" != "$head_before" ]] || die "fix session made no new commit (see $logdir/fix-$round.log); stopping"
     [[ -z "$(git -C "$dir" status --porcelain)" ]] || die "fix session left uncommitted changes in $dir; stopping"
   done
+}
+
+# Speed baseline of a model server (Ollama, llama.cpp, vLLM) with llama-benchy, run on the HOST before the arms: the container's firewall allows
+# only the endpoint an arm is given, and this measures the server itself, not an arm. <base-url> is the server's OpenAI-compatible URL,
+# for Ollama http://<host>:11434/v1. Defaults: prompt 2048 and generation 128 tokens, context depths 0 and 4096, concurrency 1 and 3 (plan-swarm's
+# default --max-workers), generation latency mode. Anything after <model> is passed to llama-benchy and overrides these. The JSON goes to
+# $EXP_DIR/results/data/bench-<name>-<time>.json, next to the arms' results. Needs llama-benchy or uvx on the host's PATH.
+cmd_bench() {
+  (( $# >= 3 )) || usage
+  local name="$1" url="$2" model="$3"; shift 3
+  [[ "$name" =~ '^[a-z0-9]+(-[a-z0-9]+)*$' ]] || die "name must be lowercase letters, digits and hyphens (got '$name')"
+  [[ "$url" == http://* || "$url" == https://* ]] || die "base-url must start with http:// or https:// (got '$url')"
+  local -a bench
+  if (( $+commands[llama-benchy] )); then bench=(llama-benchy)
+  elif (( $+commands[uvx] )); then bench=(uvx llama-benchy)
+  else die "llama-benchy not found; install it (uv pip install -U llama-benchy) or install uv to use uvx"
+  fi
+  local out="$EXP_DIR/results/data" f
+  mkdir -p "$out"
+  f="$out/bench-$name-$(date -u +%Y%m%dT%H%M%SZ).json"
+  "${bench[@]}" --base-url "$url" --model "$model" --pp 2048 --tg 128 --depth 0 4096 --concurrency 1 3 \
+    --latency-mode generation --format json --save-result "$f" "$@"
+  print "bench: saved $f"
 }
 
 (( $# >= 1 )) || usage
@@ -149,6 +173,7 @@ case "$sub" in
   resume) cmd_resume "$@" ;;
   review-loop) cmd_review_loop "$@" ;;
   review-round|review-summary) exec zsh "$SCRIPT_DIR/review-round.zsh" "$sub" "$@" ;;
+  bench) cmd_bench "$@" ;;
   fanout) exec python3 -I "$SCRIPT_DIR/fanout.py" --runs-dir "$RUNS_DIR" "$@" ;;
   fanout-sessions) exec python3 -I "$SCRIPT_DIR/fanout.py" --sessions "$@" ;;
   *)     usage ;;
