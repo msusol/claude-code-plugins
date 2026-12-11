@@ -69,6 +69,30 @@ review it and merge its `permissions.allow` entries into `~/experiments/.claude/
 overwrite or create `settings.local.json`, so nothing becomes permitted unless you add it. Set the API workspace spend limit first; it is the real cap on what a permitted
 session can spend. Details and what each entry allows: [experiments-template/README.md](experiments-template/README.md).
 
+## Measuring fan-out
+
+`run-ab.zsh fanout <name>... [--json]` prints one row per arm, read from the logs the harness already keeps on the host (example output below, numbers made up; `<name>.session`,
+`<name>.reviews/steps.csv`, the run folder's git log), so it needs no hook, no extra mount and no change to the container:
+
+```
+ARM                    SUBS  PEAK  SUB-SECS  OUT-MAIN  OUT-SUBS  TOK/S    COMMITS TYPES
+wordfreq-sonnet-r1     0     0     0         18211     0         6.4      9       -
+wordfreq-swarm-r1      6     3     912.5     9020      22111     11.8     14      reviewerx1,workerx5
+```
+
+`SUBS` is the number of subagent transcripts, `PEAK` the most that overlapped in time, `SUB-SECS` their summed running time, and `TYPES` their agent types
+(from each `agent-*.meta.json`). It counts every subagent, whether the arm used plan-swarm, `AB_AGENTS_FILE` or Claude's own choice to delegate.
+`TOK/S` is output tokens divided by the arm's wall-clock time in `steps.csv`; it includes tool time and waiting, so use it to compare arms on the same plan, not as
+decode speed (for that, benchmark the endpoint with a tool such as llama-benchy, outside the container). 
+For runs **outside the harness** (an ordinary `/plan-swarm` run on your host, a headless `claude -p` job) point it at the folder where Claude Code keeps that project's session logs:
+
+```zsh
+auto-mode/ab-docker/run-ab.zsh fanout-sessions ~/.claude/projects/<project-folder> --since 2026-12-06T09:00
+```
+
+That folder holds every session of the project, so `--since` (ISO time; a bare time is UTC) keeps only logs that started then or later. There is no `steps.csv` or run folder, so `TOK/S` and `COMMITS` show `-`.
+Tests: `python3 -m unittest discover -s auto-mode/ab-docker/tests -p 'test_fanout.py'`.
+
 ## Pinning the effort level
 
 `AB_EFFORT=medium` (or `low`, `high`, `xhigh`, `max`) is passed to every Claude Code session as `--effort`: `run`, `resume` and the headless fix sessions of `review-loop`.
