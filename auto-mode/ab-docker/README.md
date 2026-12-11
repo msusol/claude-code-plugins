@@ -93,6 +93,20 @@ auto-mode/ab-docker/run-ab.zsh fanout-sessions ~/.claude/projects/<project-folde
 That folder holds every session of the project, so `--since` (ISO time; a bare time is UTC) keeps only logs that started then or later. There is no `steps.csv` or run folder, so `TOK/S` and `COMMITS` show `-`.
 Tests: `python3 -m unittest discover -s auto-mode/ab-docker/tests -p 'test_fanout.py'`.
 
+## Benchmarking a model server
+
+For arms on a self-hosted model (`SOLVER_BASE_URL`, see the [solver-docker README](../solver-docker/README.md#self-hosted-models-ollama-and-others)), take a speed baseline of the
+server first, on the host, with [llama-benchy](https://github.com/eugr/llama-benchy):
+
+```zsh
+auto-mode/ab-docker/run-ab.zsh bench qwen3-coder-spark http://spark:11434/v1 qwen3-coder
+auto-mode/ab-docker/run-ab.zsh bench qwen3-coder-spark http://spark:11434/v1 qwen3-coder --concurrency 1 2 4 --depth 0 8192   # options after the model override the defaults
+```
+
+It measures prompt-processing and token-generation speed at context depths 0 and 4096 and at concurrency 1 and 3 (plan-swarm's default worker count), and saves JSON to
+`~/experiments/results/data/bench-<name>-<time>.json`. Put the file name on the results file's `harness:` line. Concurrency matters because a swarm's workers share one server and mostly
+queue on it. It benchmarks the server, not an arm: use `run-ab.zsh fanout` for what an arm did. Needs `llama-benchy` or `uvx` on the host. Not for Claude arms: they go to `api.anthropic.com`.
+
 ## Pinning the effort level
 
 `AB_EFFORT=medium` (or `low`, `high`, `xhigh`, `max`) is passed to every Claude Code session as `--effort`: `run`, `resume` and the headless fix sessions of `review-loop`.
