@@ -43,6 +43,11 @@ refuse "example.com unreachable"                     curl -s -o /dev/null --max-
 refuse "github.com unreachable"                      curl -s -o /dev/null --max-time 5 https://github.com
 check  "api.anthropic.com reachable"                 curl -s -o /dev/null --max-time 10 https://api.anthropic.com
 refuse "cannot change the firewall (no capability)"  iptables -F
+# Only when the host set SOLVER_BASE_URL: the self-hosted model server must answer (any HTTP reply counts), and no key goes with it.
+if [[ -n "${ANTHROPIC_BASE_URL:-}" && -n "${SOLVER_ALLOW_ENDPOINTS:-}" ]]; then
+  check  "self-hosted endpoint reachable ($SOLVER_ALLOW_ENDPOINTS)"  curl -s -o /dev/null --max-time 10 "$ANTHROPIC_BASE_URL"
+  refuse "no Anthropic API key in the container"        test -n "${ANTHROPIC_API_KEY:-}"
+fi
 
 echo "=== tooling"
 check  "git-guard installed"                         bash -c 'claude plugin list 2>/dev/null | grep -q git-guard'

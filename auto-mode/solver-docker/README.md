@@ -35,6 +35,7 @@ SOLVER_BASE_URL=http://host.docker.internal:11434 auto-mode/ab-docker/run-ab.zsh
 - **Context length.** Claude Code's prompts are large; set the server's context length high enough or the model sees a truncated prompt.
 - **Subagent models.** A `claude-...` model named in `SOLVER_AGENTS_FILE` would be sent to your server and fail; use local model names, or `SOLVER_TIER_MODEL`.
 - The step log's detail column gets `;endpoint=<host:port>` for these runs, so the cost dashboard rows show which arms were local.
+- `check` with `SOLVER_BASE_URL` set also proves the container can reach the server and carries no API key. It does not send a prompt, so it cannot show that the model's context length is big enough: raise it in the server (Ollama: Settings, or `OLLAMA_CONTEXT_LENGTH=32768`, applied when the model next loads; confirm with `ollama ps`) and watch for `400 the prompt is longer than the context length`.
 - Untested end to end, like the rest of this harness: run `run-ab.zsh check` and one cheap task first. Measure the server itself with `run-ab.zsh bench` ([ab-docker README](../ab-docker/README.md#benchmarking-a-model-server)).
 
 ## Files

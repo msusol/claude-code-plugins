@@ -103,7 +103,7 @@ echo more >> "$D/wordfreq.py"; gcommit "fix findings"
 expect_ok "round 2 is clean" "CLEAN" zsh "$RR" review-round t1
 check "PR reused, not recreated" "[[ \$(grep -c 'pr create' $STUBDIR/calls) == 1 && \$(grep -c requested_reviewers $STUBDIR/calls) == 2 ]]"
 check "clean round writes no REVIEW file to the run folder" "[[ ! -f $D/REVIEW-2.md ]]"
-check "csv has both rounds" "[[ \$(tail -n +2 $AB_RUNS_DIR/t1.reviews/rounds.csv | wc -l) == 2 ]]"
+check "csv has both rounds" "[[ \$(tail -n +2 $AB_RUNS_DIR/t1.reviews/rounds.csv | wc -l | tr -d ' ') == 2 ]]"
 check "steps.csv has a header and one review row per round" "[[ \$(head -1 $AB_RUNS_DIR/t1.reviews/steps.csv) == 'start,end,type,round,model,commit,detail' && \$(grep -c ',review,' $AB_RUNS_DIR/t1.reviews/steps.csv) == 2 ]]"
 check "review rows record Copilot, findings, status, review count and effort" "grep -q ',review,1,copilot,.*,pr=7;findings=2;status=findings;premium_requests=1;effort=balanced\$' $AB_RUNS_DIR/t1.reviews/steps.csv && grep -q ',review,2,copilot,.*;findings=0;status=clean;premium_requests=1;effort=balanced\$' $AB_RUNS_DIR/t1.reviews/steps.csv"
 expect_ok "summary shows rounds and clean-at" "round 2" zsh "$RR" review-summary t1
@@ -156,7 +156,7 @@ expect_fail "loop needs a key" "ANTHROPIC_API_KEY is not set" env -u ANTHROPIC_A
 
 mkarm t2; export RUNDIR="$AB_RUNS_DIR/t2"; D2="$RUNDIR"; setfindings 21; touch "$STUBDIR/fixmode"; : > "$STUBDIR/docker.log"
 expect_ok "loop: findings, headless fix, then CLEAN" "t2 CLEAN after 2 round" zsh "$RUN" review-loop t2 some-model
-check "loop recorded both rounds" "[[ \$(tail -n +2 $AB_RUNS_DIR/t2.reviews/rounds.csv | wc -l) == 2 ]]"
+check "loop recorded both rounds" "[[ \$(tail -n +2 $AB_RUNS_DIR/t2.reviews/rounds.csv | wc -l | tr -d ' ') == 2 ]]"
 check "fix session ran headless (no TTY) with the fix prompt" "grep -q 'run --rm --name ab-t2 ' $STUBDIR/docker.log && ! grep -q 'run --rm -it --name ab-t2' $STUBDIR/docker.log && grep -q 'claude -p Read REVIEW-1.md' $STUBDIR/docker.log"
 check "fix session passes model, permission skip and a budget cap" "grep -q -- '--model some-model' $STUBDIR/docker.log && grep -q -- '--dangerously-skip-permissions' $STUBDIR/docker.log && grep -q -- '--max-budget-usd 2' $STUBDIR/docker.log"
 check "fix log kept outside the run folder" "[[ -f $AB_RUNS_DIR/t2.reviews/fix-1.log ]]"
@@ -195,10 +195,10 @@ D="$AB_RUNS_DIR/t1"; export RUNDIR="$D"   # later sections re-point the stub at 
 rm -f "$STUBDIR/fixmode"; echo more3 >> "$D/wordfreq.py"; gcommit "round 5 change"
 echo "Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota. Try requesting a review again later." > "$STUBDIR/body"
 echo "[]" > "$STUBDIR/comments.json"; echo 14 > "$STUBDIR/rid"
-rows_before=$(tail -n +2 "$AB_RUNS_DIR/t1.reviews/rounds.csv" | wc -l)
+rows_before=$(tail -n +2 "$AB_RUNS_DIR/t1.reviews/rounds.csv" | wc -l | tr -d ' ')
 expect_fail "a quota failure stops the round with an error" "unable to review" zsh "$RR" review-round t1
-check "the quota failure recorded no round" "[[ \$(tail -n +2 $AB_RUNS_DIR/t1.reviews/rounds.csv | wc -l) == $rows_before && ! -f $AB_RUNS_DIR/t1.reviews/REVIEW-5.md ]]"
-check "the quota failure was not counted as CLEAN" "! tail -n +2 $AB_RUNS_DIR/t1.reviews/rounds.csv | tail -1 | grep -q ',clean\$' || [[ \$(tail -n +2 $AB_RUNS_DIR/t1.reviews/rounds.csv | wc -l) == $rows_before ]]"
+check "the quota failure recorded no round" "[[ \$(tail -n +2 $AB_RUNS_DIR/t1.reviews/rounds.csv | wc -l | tr -d ' ') == $rows_before && ! -f $AB_RUNS_DIR/t1.reviews/REVIEW-5.md ]]"
+check "the quota failure was not counted as CLEAN" "! tail -n +2 $AB_RUNS_DIR/t1.reviews/rounds.csv | tail -1 | grep -q ',clean\$' || [[ \$(tail -n +2 $AB_RUNS_DIR/t1.reviews/rounds.csv | wc -l | tr -d ' ') == $rows_before ]]"
 echo "Copilot generated no comments." > "$STUBDIR/body"; echo 15 > "$STUBDIR/rid"
 expect_ok "after the cause is fixed a real review is accepted for the same commit" "CLEAN" zsh "$RR" review-round t1
 

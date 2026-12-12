@@ -28,7 +28,11 @@ cmd_build() {
 
 cmd_check() {
   local tmp; tmp=$(mktemp -d)
-  docker run --rm --cap-add NET_ADMIN -e SOLVER_NAME=check -e AB_NAME=check -e "SOLVER_DOCS=${SOLVER_DOCS:-0}" -e "AB_DOCS=${SOLVER_DOCS:-0}" -v "$tmp:/work" "$IMAGE" /usr/local/bin/isolation-check.sh
+  # With SOLVER_BASE_URL set, check the self-hosted endpoint too: the same firewall entry and environment a solve would get,
+  # and isolation-check.sh then proves the container can reach it (and holds no API key).
+  auth_args=()
+  [[ -z "${SOLVER_BASE_URL:-}" ]] || endpoint_setup
+  docker run --rm --cap-add NET_ADMIN "${auth_args[@]}" -e SOLVER_NAME=check -e AB_NAME=check -e "SOLVER_DOCS=${SOLVER_DOCS:-0}" -e "AB_DOCS=${SOLVER_DOCS:-0}" -v "$tmp:/work" "$IMAGE" /usr/local/bin/isolation-check.sh
   local rc=$?
   rm -rf "$tmp"
   return $rc

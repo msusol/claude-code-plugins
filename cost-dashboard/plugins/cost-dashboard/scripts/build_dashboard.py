@@ -398,7 +398,7 @@ def process_file(path, sessions, project_name=None, ab=None):
         add_call(s["matrix"].setdefault(rec["model"], {}).setdefault(eff, new_cell()), parts, rec["u"])
         for key, val, normal in (("speed", rec["speed"], "standard"), ("service_tier", rec["tier"], "standard"),
                                  ("inference_geo", rec["u"].get("inference_geo"), "global")):
-            if val and val != normal:
+            if val and val not in (normal, "not_available"):    # "not_available" means no region was reported, not a priced tier
                 SPEED_FLAGS.add("%s=%s" % (key, val))
         s.setdefault("daily", {})
         if ts:
