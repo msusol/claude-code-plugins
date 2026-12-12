@@ -1,0 +1,210 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "marketplace.schema.json",
+  "title": "Claude Code plugin marketplace (.claude-plugin/marketplace.json)",
+  "description": "A copy of the marketplace.json shape, written from the Claude Code docs (code.claude.com/docs/en/plugins/marketplace-reference) because no schema is published at the URL the docs mention. Claude Code ignores `$schema` at load time, so this file only drives editor autocomplete and scripts/validate-marketplace.py. It is stricter than Claude Code in two places, marked 'house rule': unknown top-level fields are errors (Claude Code only warns), and every plugin entry needs a description and a category.",
+  "type": "object",
+  "required": ["name", "owner", "plugins"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Path or URL of this schema, for editor autocomplete. Ignored at load time. In this repo: ../schemas/marketplace.schema.json."
+    },
+    "name": {
+      "$ref": "#/definitions/identifier",
+      "description": "Marketplace id, used as `plugin@name`. Must not be a name reserved by Anthropic (for example claude-plugins-official, claude-code-plugins, anthropic-marketplace, claude-community, inline, builtin) and must not start with claudeai-."
+    },
+    "owner": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "email": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    },
+    "description": {
+      "type": "string",
+      "description": "Claude Code's `validate` warns when it is missing; house rule: keep it."
+    },
+    "version": { "type": "string", "description": "Marketplace manifest version." },
+    "license": { "type": "string", "description": "Not in the Claude Code docs (Claude Code ignores it with a warning); this repo's marketplace.json carries it, so it is allowed here." },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" },
+        "version": { "type": "string" },
+        "pluginRoot": {
+          "type": "string",
+          "description": "Relative path inside the marketplace; bare plugin source names resolve under it."
+        }
+      }
+    },
+    "forceRemoveDeletedPlugins": {
+      "type": "boolean",
+      "description": "When true, plugins removed from this marketplace are uninstalled on users' machines."
+    },
+    "allowCrossMarketplaceDependenciesOn": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Marketplace names whose plugins may be installed as dependencies."
+    },
+    "renames": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"] },
+      "description": "Former plugin name -> current name, or null for a removed plugin."
+    },
+    "plugins": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/pluginEntry" }
+    }
+  },
+  "definitions": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?!.*\\.\\.)[A-Za-z0-9._-]*$",
+      "description": "Letters, digits, '.', '_' and '-'; starts with a letter or digit; no spaces, no '..'. Claude Code asks for kebab-case."
+    },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(\\.|\\./(?!(.*/)?\\.\\.(/|$))[^\\\\]*)$",
+      "description": "Starts with './' (or is '.'), resolves from the marketplace root (not from .claude-plugin/), contains no '..' segment and no backslash."
+    },
+    "gitRef": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Branch or tag. Defaults to the repository's default branch."
+    },
+    "gitSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "Full 40-character lowercase commit SHA. When both ref and sha are set, sha is checked out."
+    },
+    "pluginSource": {
+      "oneOf": [
+        { "$ref": "#/definitions/relativePath" },
+        {
+          "type": "object",
+          "required": ["source", "repo"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "const": "github" },
+            "repo": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", "description": "owner/repo" },
+            "ref": { "$ref": "#/definitions/gitRef" },
+            "sha": { "$ref": "#/definitions/gitSha" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["source", "url"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "const": "url" },
+            "url": {
+              "type": "string",
+              "pattern": "^(https://|http://|file://|git@)",
+              "description": "A git URL. No owner/repo shorthand here (use `github`)."
+            },
+            "ref": { "$ref": "#/definitions/gitRef" },
+            "sha": { "$ref": "#/definitions/gitSha" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["source", "url", "path"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "const": "git-subdir" },
+            "url": { "type": "string", "minLength": 1, "description": "A full git URL or owner/repo shorthand." },
+            "path": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$",
+              "description": "The plugin's subdirectory in the repository: relative, no '..'."
+            },
+            "ref": { "$ref": "#/definitions/gitRef" },
+            "sha": { "$ref": "#/definitions/gitSha" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["source", "package"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "const": "npm" },
+            "package": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "description": "Defaults to latest." },
+            "registry": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["source", "url"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "const": "archive" },
+            "url": { "type": "string", "pattern": "^https://" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "A pin; the docs warn when a headersHelper is used without it." }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["source", "command"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "const": "command" },
+            "command": { "type": "string", "maxLength": 500, "pattern": "^[ -~]+$", "description": "Printable ASCII, at most 500 characters." },
+            "timeout": { "type": "integer", "minimum": 1, "maximum": 600, "description": "Seconds; default 60." },
+            "mode": { "enum": ["copy", "link"], "description": "Default copy. link is refused on Windows." }
+          }
+        }
+      ]
+    },
+    "pluginEntry": {
+      "type": "object",
+      "required": ["name", "source", "description", "category"],
+      "description": "Besides the fields below, an entry accepts every plugin.json field (author, homepage, repository, license, keywords, commands, agents, skills, hooks, mcpServers, lspServers, userConfig, ...), so unknown keys are allowed here. `hooks` in an entry must be an inline object, not a file path.",
+      "properties": {
+        "name": { "$ref": "#/definitions/identifier", "description": "The install id, even if plugin.json sets a different name. Unique in the marketplace." },
+        "source": { "$ref": "#/definitions/pluginSource" },
+        "description": { "type": "string", "minLength": 1, "description": "House rule: required." },
+        "category": { "type": "string", "minLength": 1, "description": "Free-form in Claude Code; house rule: required." },
+        "version": { "type": "string", "description": "If plugin.json also sets a version, plugin.json wins. In this repo the version lives only in plugin.json (see CLAUDE.md), so leave it out here." },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "strict": { "type": "boolean", "description": "Default true." },
+        "displayName": { "type": "string" },
+        "defaultEnabled": { "type": "boolean", "description": "Default true." },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string", "description": "\"name\" or \"name@marketplace\"" },
+              { "type": "object" }
+            ]
+          }
+        },
+        "engines": {
+          "type": "object",
+          "properties": {
+            "claude-code": { "type": "string", "pattern": "^\\s*(>=|<=|>|<|\\^|~|=)?\\s*[0-9]", "description": "A version range such as \">=2.1.400\". Needs Claude Code 2.1.323 or later." }
+          }
+        },
+        "relevance": {
+          "type": "object",
+          "required": ["topic", "signals"]
+        },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "headersHelper": { "type": "string", "description": "Command that prints headers as JSON. Needs \"strict\": false." },
+        "metadata": { "type": "object", "description": "Free-form; not read by Claude Code." },
+        "hooks": { "type": "object", "description": "Inline object mapping event names to matcher arrays; a path or array fails at load." }
+      },
+      "dependencies": {
+        "headersHelper": {
+          "properties": { "strict": { "const": false } },
+          "required": ["strict"]
+        }
+      }
+    }
+  }
+}

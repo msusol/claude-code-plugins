@@ -39,3 +39,18 @@ ships with the same version can sit unnoticed. Rule:
   merge finds nothing new ("already at the latest version").
 
 `usage-statusline/` has no `plugin.json` (it is not a marketplace plugin) and is not checked.
+
+## Marketplace manifest
+
+`.claude-plugin/marketplace.json` has its own JSON Schema, `schemas/marketplace.schema.json`, written from
+the Claude Code docs because none is published at the URL the docs mention. The manifest points at it with
+a relative `$schema` (editor autocomplete only; Claude Code ignores it). After adding or renaming a plugin,
+run the check by hand (needs `pip install jsonschema`):
+
+```zsh
+python3 -I scripts/validate-marketplace.py        # schema, unique names, each entry has its plugin.json, each plugin has an entry
+python3 -I scripts/test-validate-marketplace.py   # tests for the checker
+```
+
+The schema is stricter than Claude Code in two places (house rules): unknown top-level fields are errors, and every entry needs a
+`description` and a `category`. It is a repo file, not a published one: do not host it anywhere public.

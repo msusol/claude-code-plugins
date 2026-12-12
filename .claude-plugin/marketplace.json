@@ -1,5 +1,5 @@
 {
-  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "$schema": "../schemas/marketplace.schema.json",
   "name": "losus-ai",
   "description": "Mark Susol's personal Claude Code plugins.",
   "owner": {
