@@ -115,6 +115,15 @@ echo x > "$T/w1/f"; echo x > "$T/w2/f"; echo x > "$T/w3/f"; echo x > "$T/w4/f"
 ( cd "$T/w1" && true ); mkdir -p "$T/w5"; echo x > "$T/w5/f"
 ( cd "$T/w5" && SOLVER_NAME=five SOLVER_REMOTE=https://example.invalid/x bash "$PW" >/dev/null 2>&1 ); check "prepare-workdir: SOLVER_REMOTE" "$(git -C $T/w5 remote get-url origin)" https://example.invalid/x
 
+# check with SOLVER_BASE_URL gets the same endpoint environment and firewall entry as a solve; without it, none
+: > "$STUBDIR/calls"; env SOLVER_BASE_URL=http://host.docker.internal:11434 zsh "$SOLVE" check >/dev/null 2>&1; rc=$?
+check "check with SOLVER_BASE_URL succeeds" "$rc" 0
+check "check passes the endpoint to the firewall" "$(grep -c -- '-e SOLVER_ALLOW_ENDPOINTS=host.docker.internal:11434 ' $STUBDIR/calls)" 1
+check "check passes the base url" "$(grep -c -- '-e ANTHROPIC_BASE_URL=http://host.docker.internal:11434 ' $STUBDIR/calls)" 1
+check "check maps host.docker.internal" "$(grep -c -- '--add-host=host.docker.internal:host-gateway' $STUBDIR/calls)" 1
+: > "$STUBDIR/calls"; zsh "$SOLVE" check >/dev/null 2>&1
+check "check without SOLVER_BASE_URL passes no endpoint" "$(grep -c -- 'SOLVER_ALLOW_ENDPOINTS\|ANTHROPIC_BASE_URL' $STUBDIR/calls)" 0
+
 rm -rf "$T"
 print "test-env-names: $pass passed, $fail failed"
 (( fail == 0 ))

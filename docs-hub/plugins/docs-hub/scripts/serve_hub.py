@@ -143,7 +143,28 @@ a:hover { color:var(--mut); }
 <tbody>__ROWS__</tbody></table></main></body></html>""".replace("__ROWS__", "".join(rows))
 
 
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def host_allowed(header, bound_host):
+    """True when the Host header names the bound loopback address or a loopback name.
+
+    Refuses other names (DNS rebinding: a web page on another origin pointing its
+    own hostname at 127.0.0.1 would otherwise read the docs through the browser).
+    """
+    if not header:
+        return False
+    h = header.strip().lower()
+    if h.startswith("["):
+        h = h[1:h.find("]")] if "]" in h else h[1:]
+    elif h.count(":") == 1:
+        h = h.split(":", 1)[0]
+    return h in LOOPBACK_HOSTS or h == (bound_host or "").lower()
+
+
 class MultiHandler(SimpleHTTPRequestHandler):
+    bound_host = "127.0.0.1"
+
     def _send(self, body, ctype):
         raw = body.encode("utf-8")
         self.send_response(200)
@@ -154,6 +175,8 @@ class MultiHandler(SimpleHTTPRequestHandler):
             self.wfile.write(raw)
 
     def do_GET(self):
+        if not host_allowed(self.headers.get("Host"), self.bound_host):
+            return self.send_error(403, "forbidden host")
         path = urllib.parse.urlsplit(self.path).path
         parts = [urllib.parse.unquote(x) for x in path.split("/") if x]
         if not parts:
@@ -209,6 +232,7 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8781)
     args = ap.parse_args()
+    MultiHandler.bound_host = args.host
     if args.find:
         hit = find_docs(args.find, Path.cwd())
         if not hit:

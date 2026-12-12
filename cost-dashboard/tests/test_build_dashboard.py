@@ -676,6 +676,10 @@ class Pricing(Base):
                                              assistant(2, "alpha", {**OPUS_USAGE, "inference_geo": "global"}, "m2", "r2")])
         self.assertEqual(self.build()["speed_flags"], ["inference_geo=us"])
 
+    def test_inference_geo_not_available_is_not_flagged(self):
+        write_log(self.root, "-p/s1.jsonl", [user(0, "go"), assistant(1, "alpha", {**OPUS_USAGE, "inference_geo": "not_available"}, "m1", "r1")])
+        self.assertEqual(self.build()["speed_flags"], [])
+
 
 class ShippedPricing(unittest.TestCase):
     """Pins the shipped pricing.json to the published rate card it was copied from. When Anthropic changes a price, update pricing.json,

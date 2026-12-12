@@ -166,6 +166,20 @@ prepare_run() {  # name src ref   (calls auth_setup)
   print "exported $(git -C "$src" rev-parse --short "$ref") to $dir (only this folder is mounted)"
 }
 
+# `timeout` is GNU coreutils; macOS has neither `timeout` nor `gtimeout` unless coreutils is installed (sudo port install coreutils).
+# Use whichever exists, else perl's alarm (ships with macOS). Exit status 124 means timed out in every case.
+run_with_timeout() {  # seconds command...
+  local secs="$1"; shift
+  if command -v timeout >/dev/null 2>&1; then timeout "$secs" "$@"
+  elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$secs" "$@"
+  else
+    perl -e 'my $s = shift; my $pid = fork(); die "fork: $!" unless defined $pid;
+      if (!$pid) { exec @ARGV or exit 127 }
+      local $SIG{ALRM} = sub { kill "TERM", $pid; waitpid($pid, 0); exit 124 };
+      alarm $s; waitpid($pid, 0); exit($? >> 8)' "$secs" "$@"
+  fi
+}
+
 # One non-interactive Claude Code turn in the arm's container (no TTY, nothing to answer). Same image, mount and firewall
 # as `run`. --dangerously-skip-permissions only skips permission prompts: the container is the sandbox, and git-guard and
 # auto-mode are hooks, so they still apply. SOLVER_FIX_TIMEOUT (seconds) and SOLVER_FIX_BUDGET_USD bound one fix session.
@@ -173,7 +187,7 @@ launch_headless() {  # name model dir prompt   (uses auth_args)
   local name="$1" model="$2" dir="$3" prompt="$4" rc=0 sess="$RUNS_DIR/$1.session"
   local secs="${5:-${SOLVER_FIX_TIMEOUT:-1200}}" budget="${6:-${SOLVER_FIX_BUDGET_USD:-2}}"   # solve passes its own, larger bounds
   mkdir -p "$sess"
-  timeout "$secs" docker run --rm --name "ab-$name" \
+  run_with_timeout "$secs" docker run --rm --name "ab-$name" \
     --cap-add NET_ADMIN \
     "${auth_args[@]}" \
     -e "SOLVER_NAME=$name" -e "AB_NAME=$name" \
