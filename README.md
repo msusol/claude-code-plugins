@@ -23,6 +23,7 @@ Personal collection of [Claude Code](https://claude.ai/code) plugins.
 | [plan-bash](plan-bash/) | 1.0.0 | The `/plan-bash` skill: given a plan number (`plan-bash 0007`), checks that one numbered plan against live state and archives it with its number intact |
 | [plan-swarm](plan-swarm/) | 1.3.1 | The `/plan-swarm` skill: runs the open tasks of one or more numbered plans in parallel waves of subagents, in dependency order |
 | [scratch-guard](scratch-guard/) | 1.0.0 | PreToolUse hook that blocks scratch/test scripts from being written as standalone files in a shared system temp directory outside the session scratchpad |
+| [screenshot](screenshot/) | 1.0.0 | The `/ss` skill: loads your N latest screenshots into the session, from `~/ScreenShots` or a folder you set |
 | [usage-statusline](usage-statusline/) | — | Status line showing model, context %, and subscription rate limits |
 
 ## Usage
@@ -57,6 +58,7 @@ Or run each plugin's own installer directly:
 ./plan-swarm/deploy.zsh
 ./docs-hub/deploy.zsh
 ./cost-dashboard/deploy.zsh
+./screenshot/deploy.zsh
 ./usage-statusline/deploy.zsh
 ```
 
@@ -75,6 +77,7 @@ claude plugin install plan-bash@losus-ai
 claude plugin install plan-swarm@losus-ai
 claude plugin install docs-hub@losus-ai
 claude plugin install cost-dashboard@losus-ai
+claude plugin install screenshot@losus-ai
 ```
 
 (The repo name `claude-code-plugins` is a reserved marketplace name, so the marketplace
@@ -96,7 +99,7 @@ pulling updates. To remove a plugin:
 ./usage-statusline/uninstall.zsh
 ```
 
-`jira-tickets`, `bug-bash`, `plan-bash`, `plan-swarm`, and `docs-hub` have no uninstaller; remove them
+`jira-tickets`, `bug-bash`, `plan-bash`, `plan-swarm`, `screenshot`, and `docs-hub` have no uninstaller; remove them
 with `claude plugin uninstall <name>@losus-ai`.
 
 ## Numbered plans, `bug-bash`, and `plan-bash`
