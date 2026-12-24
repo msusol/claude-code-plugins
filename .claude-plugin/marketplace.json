@@ -160,6 +160,17 @@
       },
       "description": "The /cost-dashboard:dashboard command — HTML dashboard of estimated Claude Code cost per session, task, model, and subagent, built from local session logs.",
       "category": "development"
+    },
+    {
+      "name": "screenshot",
+      "source": {
+        "source": "git-subdir",
+        "url": "msusol/claude-code-plugins",
+        "path": "screenshot/plugins/screenshot",
+        "ref": "main"
+      },
+      "description": "The /ss skill — loads your N latest screenshots into the session, from ~/ScreenShots or a folder you set.",
+      "category": "development"
     }
   ]
 }

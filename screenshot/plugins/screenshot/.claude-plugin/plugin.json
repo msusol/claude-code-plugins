@@ -1,0 +1,9 @@
+{
+  "name": "screenshot",
+  "version": "1.0.0",
+  "description": "The /ss skill — loads your N latest screenshots into the session, from ~/ScreenShots or a folder you set.",
+  "author": {
+    "name": "Mark Susol"
+  },
+  "license": "MIT"
+}
